@@ -1,0 +1,40 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Chạy mỗi 4 ngày lúc 02:00 UTC (09:00 giờ Việt Nam) để tránh Supabase Free auto-pause sau 7 ngày
+    - cron: '0 2 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase PostgREST & Database
+        env:
+          SUPABASE_URL: https://wflqrdsoofhsbxzluwar.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_UeUtrRnXiCBXgEwIqvL6Xg_QsqLC9o3
+        run: |
+          set -euo pipefail
+
+          ROOT_CODE=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/")
+          echo "PostgREST root HTTP: ${ROOT_CODE}"
+
+          DB_CODE=$(curl -sS --max-time 30 -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/hanyu_user_data?select=user_id&limit=1")
+          echo "Table query HTTP: ${DB_CODE}"
+
+          if [ "${ROOT_CODE}" != "200" ]; then
+            echo "ERROR: Supabase PostgREST khong san sang (HTTP ${ROOT_CODE}). Kiem tra xem project co bi pause khong."
+            exit 1
+          fi
+
+          if [ "${DB_CODE}" != "200" ] && [ "${DB_CODE}" != "401" ] && [ "${DB_CODE}" != "403" ]; then
+            echo "ERROR: Truy van bang hanyu_user_data bat thuong (HTTP ${DB_CODE})."
+            exit 1
+          fi
+
+          echo "Supabase keep-alive thanh cong."
